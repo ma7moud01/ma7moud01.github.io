@@ -40,16 +40,16 @@ const ELEMENTS={none:"بدون عنصر",sun:"شمس",moon:"قمر",star:"نجو
 
 /* كلمات مفتاحية عربية → حركة/عنصر/خلفية/شعور */
 const KEYWORDS=[
- {w:["يمشي","مشى","سار","يسير","طريق","رحلة","سافر","ذهب","خرج","عاد","رجع","وصل"],action:"walk"},
- {w:["يجري","جرى","ركض","يركض","هرب","بسرعة","أسرع"],action:"run"},
- {w:["جلس","يجلس","قعد","استراح","تحت شجرة"],action:"sit"},
- {w:["فكر","يفكر","تأمل","تساءل","حيرة","ماذا لو"],action:"think",emotion:"serious"},
- {w:["فرح","سعيد","ابتسم","ضحك","سرور","بهجة","انتصر","نجح"],action:"happy",emotion:"happy",element:"star"},
- {w:["حزن","حزين","بكى","دموع","ألم","خسر","مات","فقد","وحيد"],action:"sad",emotion:"sad"},
+ {w:["يمشي","مشى","مشي","بيمشي","سار","يسير","طريق","رحلة","سافر","ذهب","راح","خرج","طلع","عاد","رجع","وصل","جاي","ماشي"],action:"walk",element:"tree"},
+ {w:["يجري","جرى","جري","بيجري","ركض","يركض","هرب","بسرعة","أسرع","جاري"],action:"run",element:"bird"},
+ {w:["جلس","يجلس","قعد","بيقعد","استراح","ارتاح","تحت شجرة"],action:"sit",element:"tree",bg:"forest"},
+ {w:["فكر","بيفكر","يفكر","تأمل","تساءل","حيرة","محتار","ماذا لو","ليه","ازاي","إزاي"],action:"think",emotion:"serious",element:"light"},
+ {w:["فرح","فرحان","سعيد","مبسوط","ابتسم","ضحك","بيضحك","سرور","بهجة","انتصر","نجح","كسب"],action:"happy",emotion:"happy",element:"star"},
+ {w:["حزن","حزين","زعلان","بكى","عيط","دموع","ألم","وجع","خسر","مات","فقد","وحيد","تعب"],action:"sad",emotion:"sad",element:"moon",bg:"night"},
  {w:["دهشة","مندهش","تعجب","فوجئ","مفاجأة","عجب"],action:"surprise",emotion:"surprise"},
- {w:["دعا","يدعو","صلى","يصلي","سجد","الله","رب","قرآن","مسجد","إيمان","خشوع","عبادة"],action:"pray",emotion:"calm",element:"light"},
+ {w:["دعا","يدعو","بيدعي","صلى","يصلي","بيصلي","سجد","الله","ربنا","رب","قرآن","مسجد","إيمان","خشوع","عبادة","الحمد"],action:"pray",emotion:"calm",element:"light",bg:"mosque"},
  {w:["قرأ","يقرأ","كتاب","علم","تعلم","درس","شرح","معرفة"],action:"read",element:"book"},
- {w:["قال","تحدث","تكلم","أخبر","نادى","صاح"],action:"point"},
+ {w:["قال","بيقول","تحدث","تكلم","بيتكلم","كلم","أخبر","نادى","صاح","حكى","بيحكي","سأل","جاوب"],action:"point",element:"star"},
  {w:["قلب","حب","أحب","رحمة","عطف"],element:"heart",emotion:"happy"},
  {w:["شمس","نهار","صباح","أشرق"],element:"sun",bg:"day"},
  {w:["قمر","ليل","ظلام","نجوم","نام"],element:"moon",bg:"night"},
@@ -61,7 +61,7 @@ const KEYWORDS=[
  {w:["صحراء","رمال","جمل"],bg:"desert"},
  {w:["مدينة","سوق","شارع","ناس"],bg:"city"},
  {w:["طائر","عصفور","طار","حمامة"],element:"bird"},
- {w:["سلام","وداع","لوح","مرحبا","أهلا"],action:"wave",emotion:"happy"}
+ {w:["سلام","وداع","لوح","مرحبا","أهلا","اهلا","ازيك","إزيك","صباح","مساء"],action:"wave",emotion:"happy",element:"sun"}
 ];
 
 /* ---------- الحالة ---------- */
@@ -95,10 +95,12 @@ function detectType(text){
 function splitSentences(text){
  return text.replace(/\r/g,"").split(/(?<=[.!؟?。])\s+|\n+/).map(s=>s.trim()).filter(s=>s.length>1);
 }
+function normAr(t){return t.replace(/[ً-ٰٟ]/g,"").replace(/[إأآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/ؤ/g,"و").replace(/ئ/g,"ي");}
 function analyzeSentence(text){
  const out={action:"stand",emotion:"neutral",bg:"auto",element:"none"};
+ const nt=normAr(text);
  for(const k of KEYWORDS){
-   if(k.w.some(w=>text.includes(w))){
+   if(k.w.some(w=>nt.includes(normAr(w)))){
      if(k.action&&out.action==="stand")out.action=k.action;
      if(k.emotion&&out.emotion==="neutral")out.emotion=k.emotion;
      if(k.bg&&out.bg==="auto")out.bg=k.bg;
@@ -115,10 +117,17 @@ function buildScenes(text){
  const sents=splitSentences(text);
  if(!sents.length)return[];
  const totalWords=sents.reduce((a,s)=>a+s.split(/\s+/).length,0);
- return sents.map(s=>{
+ const FALLBACK=[{action:"point",element:"star",bg:"sunset"},{action:"wave",element:"sun",bg:"day"},
+  {action:"think",element:"light",bg:"night"},{action:"happy",element:"heart",bg:"forest"},
+  {action:"walk",element:"tree",bg:"forest"},{action:"read",element:"book",bg:"home"}];
+ return sents.map((s,i)=>{
    const words=s.split(/\s+/).length;
    let dur=audioDuration>0?audioDuration*words/Math.max(1,totalWords):clamp(words*0.55,2.2,9);
    const a=analyzeSentence(s);
+   const fb=FALLBACK[i%FALLBACK.length];
+   if(a.action==="stand")a.action=fb.action;
+   if(a.element==="none")a.element=fb.element;
+   if(a.bg==="auto")a.bg=fb.bg;
    return{id:uid(),text:s,en:"",duration:Math.round(dur*10)/10,speed:1,...a};
  });
 }
@@ -141,7 +150,7 @@ function setAudioBlob(blob,kind){
  if(audioURL)URL.revokeObjectURL(audioURL);
  audioURL=URL.createObjectURL(blob);mediaKind=kind;
  const a=$("audioEl");a.src=audioURL;a.hidden=false;
- a.onloadedmetadata=()=>{audioDuration=a.duration||0;$("recStatus").textContent="مدة الصوت: "+audioDuration.toFixed(1)+" ثانية";};
+ a.onloadedmetadata=()=>{audioDuration=a.duration||0;$("recStatus").textContent="مدة الصوت: "+audioDuration.toFixed(1)+" ثانية ✔ — دلوقتي اكتب نص الكلام تحت، أو دوس تحليل على طول وهيتعمل مشاهد متحركة افتراضية مع الصوت.";};
 }
 $("mediaFile").onchange=e=>{const f=e.target.files[0];if(f)setAudioBlob(f,f.type.startsWith("video")?"video":"audio");};
 let recorder=null,recChunks=[];
@@ -174,24 +183,35 @@ $("sttBtn").onclick=()=>{
 };
 
 /* ---------- التحليل والاقتراحات ---------- */
+function buildAudioOnlyScenes(){
+ const total=audioDuration>0?audioDuration:12;
+ const n=clamp(Math.ceil(total/4),2,30),dur=Math.round(total/n*10)/10;
+ const acts=[["walk","tree","forest"],["point","star","sunset"],["pray","light","mosque"],["happy","heart","day"],["think","light","night"],["wave","sun","day"]];
+ return Array.from({length:n},(_,i)=>({id:uid(),
+  text:"اكتب نص الكلام في المشهد ده عشان يظهر ويتجسد ("+(i+1)+")",
+  en:"",duration:dur,speed:1,action:acts[i%acts.length][0],element:acts[i%acts.length][1],
+  bg:acts[i%acts.length][2],emotion:"neutral"}));
+}
 function currentInputText(){
  return $("audioTab").hidden?$("inputText").value.trim():$("audioText").value.trim();
 }
 $("analyzeBtn").onclick=()=>{
  const text=currentInputText();
- if(!text){$("analyzeMsg").textContent="اكتب النص أولًا (أو نص الكلام المصاحب للصوت) عشان أقدر أقسمه مشاهد.";return;}
+ if(!text&&!audioURL){$("analyzeMsg").textContent="⚠️ اكتب النص أولًا، أو ارفع صوتًا، عشان أقدر أقسمه مشاهد متحركة.";return;}
  snapshot();
  let type=$("contentType").value;
- if(type==="auto")type=detectType(text);
+ if(type==="auto")type=detectType(text||"قصة");
  project.title=$("title").value.trim();
  project.contentType=type;
- project.scenes=buildScenes(text);
+ project.scenes=text?buildScenes(text):buildAudioOnlyScenes();
  project.directionId=DIRECTIONS[type][0].id;
  project.characterId=suggestCharacter(type,text);
  project.approved=false;
  renderChoices();
  $("step2").hidden=false;
- $("analyzeMsg").textContent="اتقسم النص إلى "+project.scenes.length+" مشهد. اختر الاتجاه والشخصية ووافق قبل التنفيذ.";
+ $("analyzeMsg").textContent=text
+  ?"✅ اتقسم النص إلى "+project.scenes.length+" مشهد، وكل جملة هتظهر كابشن وتتجسد حركة وعنصر. اختر الاتجاه والشخصية ووافق."
+  :"⚠️ رفعت صوتًا من غير نص: عملتلك "+project.scenes.length+" مشهد متحرك افتراضي مع الصوت، لكن الكلام نفسه مش هيظهر مكتوبًا إلا لو كتبت نصه في خانة «نص الكلام» أو عدّلت نص كل مشهد في الستوري بورد. المتصفح لا يفرّغ ملف صوت مرفوع تلقائيًا.";
  $("step2").scrollIntoView({behavior:"smooth"});
  saveLocal();
 };
@@ -211,12 +231,22 @@ function renderChoices(){
 }
 $("charColor").oninput=e=>{project.charColor=e.target.value;drawAt(currentTime);saveLocal();};
 $("companion").onchange=e=>{project.companion=e.target.checked;drawAt(currentTime);saveLocal();};
+$("quickPlayBtn").onclick=()=>{
+ $("analyzeBtn").click();
+ if(!project.scenes.length)return;
+ project.approved=true;
+ $("step3").hidden=false;$("step4").hidden=false;
+ renderScenes();drawAt(0);
+ $("step4").scrollIntoView({behavior:"smooth"});
+ saveLocal();playFrom(0);
+};
 $("approveBtn").onclick=()=>{
  project.approved=true;
  $("step3").hidden=false;$("step4").hidden=false;
  renderScenes();drawAt(0);
- $("step3").scrollIntoView({behavior:"smooth"});
+ $("step4").scrollIntoView({behavior:"smooth"});
  saveLocal();
+ playFrom(0);
 };
 
 /* ---------- الستوري بورد ---------- */
@@ -658,40 +688,48 @@ function wrapText(text,maxW,font){
  if(line)lines.push(line);return lines;
 }
 function drawCaptions(W,H,scene,local){
- if(!$("capOn").checked&&!$("enOn").checked)return;
- const size=+$("capSize").value*(W/540);
- const lines=$("capOn").checked?wrapText(scene.text,W*.86,`bold ${size}px system-ui,Tahoma,sans-serif`):[];
- const enLines=($("enOn").checked&&scene.en)?wrapText(scene.en,W*.86,`bold ${size*.72}px system-ui,sans-serif`):[];
+ const capOn=$("capOn").checked, enOn=$("enOn").checked&&scene.en;
+ if(!capOn&&!enOn)return;
+ const size=Math.max(26,+$("capSize").value)*(W/540);
+ const font=`bold ${size}px system-ui,Tahoma,sans-serif`;
+ ctx.font=font;
+ /* تقسيم الكلمات على سطور مع الحفاظ على ترتيبها لتظليل الكلمة الحالية */
+ const words=capOn?scene.text.split(/\s+/).filter(Boolean):[];
+ const gap=ctx.measureText(" ").width, maxW=W*.84;
+ const widths=words.map(w=>ctx.measureText(w).width);
+ const lines=[];let cur=[],curW=0;
+ words.forEach((w,i)=>{const add=(cur.length?gap:0)+widths[i];
+   if(curW+add>maxW&&cur.length){lines.push(cur);cur=[];curW=0;}
+   cur.push(i);curW+=(cur.length>1?gap:0)+widths[i];});
+ if(cur.length)lines.push(cur);
+ const enLines=enOn?wrapText(scene.en,maxW,`bold ${size*.72}px system-ui,sans-serif`):[];
  const total=lines.length+enLines.length;if(!total)return;
- const lh=size*1.35,boxH=total*lh+size*.7,boxY=H-boxH-H*.035;
- ctx.fillStyle="rgba(8,10,18,.72)";
- ctx.beginPath();ctx.roundRect(W*.05,boxY,W*.90,boxH,16);ctx.fill();
+ const lh=size*1.45,boxH=total*lh+size*.8,boxY=H-boxH-H*.03;
+ ctx.fillStyle="rgba(5,8,16,.85)";
+ ctx.strokeStyle="rgba(255,180,84,.85)";ctx.lineWidth=2;
+ ctx.beginPath();ctx.roundRect(W*.04,boxY,W*.92,boxH,18);ctx.fill();ctx.stroke();
  ctx.textAlign="center";ctx.textBaseline="middle";
- let y=boxY+size*.55;
- if($("capOn").checked){
-  if($("capWord").checked&&lines.length===1){
-   /* تظليل الكلمة الحالية */
-   const words=scene.text.split(/\s+/);
-   const idx=clamp(Math.floor(local*words.length),0,words.length-1);
-   ctx.font=`bold ${size}px system-ui,Tahoma,sans-serif`;
-   const widths=words.map(w=>ctx.measureText(w).width);
-   const gap=ctx.measureText(" ").width;
-   const totalW=widths.reduce((a,b)=>a+b,0)+gap*(words.length-1);
-   let x=W/2+totalW/2; /* RTL: نبدأ من اليمين */
-   words.forEach((w,i)=>{
-    x-=widths[i]/2;
-    ctx.fillStyle=i===idx?"#ffb454":"#ffffff";
-    ctx.fillText(w,x,y);x-=widths[i]/2+gap;
-   });
+ const curIdx=words.length?clamp(Math.floor(local*words.length),0,words.length-1):-1;
+ let y=boxY+size*.62;
+ ctx.font=font;
+ for(const line of lines){
+   const lineW=line.reduce((a,i)=>a+widths[i],0)+gap*(line.length-1);
+   let x=W/2+lineW/2; /* RTL من اليمين */
+   for(const i of line){
+     x-=widths[i]/2;
+     if($("capWord").checked&&i===curIdx){
+       ctx.fillStyle="#ffb454";
+       ctx.beginPath();ctx.roundRect(x-widths[i]/2-8,y-size*.58,widths[i]+16,size*1.16,10);ctx.fill();
+       ctx.fillStyle="#1a1206";
+     }else ctx.fillStyle="#ffffff";
+     ctx.fillText(words[i],x,y);
+     x-=widths[i]/2+gap;
+   }
    y+=lh;
-  }else{
-   ctx.font=`bold ${size}px system-ui,Tahoma,sans-serif`;ctx.fillStyle="#fff";
-   for(const l of lines){ctx.fillText(l,W/2,y);y+=lh;}
-  }
  }
  if(enLines.length){
-  ctx.font=`bold ${size*.72}px system-ui,sans-serif`;ctx.fillStyle="#cfe3ff";
-  for(const l of enLines){ctx.fillText(l,W/2,y);y+=lh*.85;}
+   ctx.font=`bold ${size*.72}px system-ui,sans-serif`;ctx.fillStyle="#cfe3ff";
+   for(const l of enLines){ctx.fillText(l,W/2,y);y+=lh*.85;}
  }
 }
 function drawAt(time){
@@ -808,12 +846,16 @@ function speakScene(text){
 /* ---------- التشغيل ---------- */
 let playing=false,playStart=0,playFromTime=0,rafId=null,lastSceneIdx=-1;
 function playFrom(startAt){
- if(!project.scenes.length)return;
+ if(!project.scenes.length){
+   if(audioURL){project.scenes=buildAudioOnlyScenes();$("step3").hidden=false;$("step4").hidden=false;renderScenes();}
+   else return;
+ }
  stopPlayback(false);
  playing=true;playFromTime=startAt||0;playStart=performance.now();lastSceneIdx=-1;
- const a=$("audioEl");
- if(audioURL){a.currentTime=playFromTime;a.play().catch(()=>{});setupAnalyser();}
  ensureAudio();if(actx.state==="suspended")actx.resume();
+ const a=$("audioEl");
+ if(audioURL){setupAnalyser();a.currentTime=playFromTime;
+   a.play().catch(()=>{try{mediaSrc&&mediaSrc.disconnect();}catch(e){} a.play().catch(()=>{});});}
  startMusic();
  const tick=now=>{
   if(!playing)return;
