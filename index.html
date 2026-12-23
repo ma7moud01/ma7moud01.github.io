@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#121826">
+<title>أنيميشن الكلام — صوت ونص إلى فيديو</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg">
+<link rel="apple-touch-icon" href="icons/icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><span class="logo">🎬</span><div><h1>أنيميشن الكلام</h1><p>صوت أو نص ← مشاهد أنيميشن متحركة</p></div></div>
+  <div class="head-actions">
+    <button id="undoBtn" title="تراجع">↩</button>
+    <button id="redoBtn" title="إعادة">↪</button>
+    <button id="installBtn" hidden>⬇ تثبيت التطبيق</button>
+  </div>
+</header>
+
+<main>
+<section class="card" id="step1">
+  <h2>١) المحتوى</h2>
+  <label>عنوان المشروع <input id="title" type="text" placeholder="مثال: قصة الصبر"></label>
+  <label>نوع المحتوى
+    <select id="contentType">
+      <option value="auto">اكتشاف تلقائي</option>
+      <option value="religious">ديني / توعوي</option>
+      <option value="story">قصة</option>
+      <option value="edu">شرح / تعليمي</option>
+      <option value="ad">إعلان</option>
+    </select>
+  </label>
+  <div class="tabs">
+    <button class="tab active" data-tab="textTab">✍️ نص</button>
+    <button class="tab" data-tab="audioTab">🎙️ صوت / فيديو</button>
+  </div>
+  <div id="textTab" class="tabpane">
+    <label>النص المنطوق (كل جملة في سطر أو افصل بنقطة)
+      <textarea id="inputText" rows="6" placeholder="مثال: كان يا ما كان، شاب صغير يمشي في الطريق. رأى نورًا بعيدًا ففرح قلبه. جلس تحت شجرة يفكر في رحلته."></textarea>
+    </label>
+    <label class="check"><input type="checkbox" id="useTTS" checked> تعليق صوتي مجاني من المتصفح وقت المعاينة (إن توفر صوت عربي)</label>
+  </div>
+  <div id="audioTab" class="tabpane" hidden>
+    <label>رفع صوت أو فيديو كلامي <input id="mediaFile" type="file" accept="audio/*,video/*"></label>
+    <div class="row">
+      <button id="recBtn">⏺ تسجيل من الميكروفون</button>
+      <button id="stopRecBtn" disabled>⏹ إيقاف</button>
+      <span id="recStatus"></span>
+    </div>
+    <audio id="audioEl" controls hidden></audio>
+    <label>نص الكلام (للكابشن والمشاهد) — اكتبه أو عدّله يدويًا
+      <textarea id="audioText" rows="5" placeholder="اكتب هنا ما يُقال في الصوت، جملة جملة."></textarea>
+    </label>
+    <div class="row">
+      <button id="sttBtn">🗣️ تفريغ صوتي مباشر (إن دعمه المتصفح)</button>
+      <span class="hint" id="sttHint"></span>
+    </div>
+    <p class="hint">ملحوظة صريحة: التفريغ الصوتي في المتصفح محدود وقد لا يعمل على كل الأجهزة، والبديل المضمون هو كتابة النص يدويًا هنا. الصوت نفسه يُستخدم في المعاينة والتصدير كما هو.</p>
+  </div>
+  <button id="analyzeBtn" class="primary big">🔍 تحليل وتقسيم مشاهد واقتراح الاتجاه والشخصية</button>
+  <p class="hint" id="analyzeMsg"></p>
+</section>
+
+<section class="card" id="step2" hidden>
+  <h2>٢) الاتجاه البصري والشخصية — موافقتك قبل التنفيذ</h2>
+  <h3>اختر اتجاهًا من ٣</h3>
+  <div id="directions" class="grid3"></div>
+  <h3>شخصية مناسبة لهذا الفيديو (ليست ثابتة لكل الفيديوهات)</h3>
+  <div id="characters" class="grid3"></div>
+  <div class="row">
+    <label>لون ملابس الشخصية <input type="color" id="charColor" value="#2e7d6b"></label>
+    <label class="check"><input type="checkbox" id="companion"> شخصية مرافقة في المشهد</label>
+  </div>
+  <button id="approveBtn" class="primary big">✅ موافق — إنشاء الستوري بورد</button>
+</section>
+
+<section class="card" id="step3" hidden>
+  <h2>٣) الستوري بورد — عدّل كل مشهد لوحده</h2>
+  <div id="scenes"></div>
+  <div class="row">
+    <button id="addSceneBtn">➕ إضافة مشهد</button>
+    <span class="hint" id="totalDur"></span>
+  </div>
+</section>
+
+<section class="card" id="step4" hidden>
+  <h2>٤) المعاينة والتصدير</h2>
+  <div class="preview-wrap">
+    <canvas id="stage" width="540" height="960"></canvas>
+  </div>
+  <div class="row center">
+    <button id="playBtn" class="primary">▶ تشغيل المعاينة</button>
+    <button id="stopBtn">⏹ إيقاف</button>
+    <label>المقاس
+      <select id="ratio">
+        <option value="9:16">9:16 عمودي</option>
+        <option value="1:1">1:1 مربع</option>
+        <option value="16:9">16:9 أفقي</option>
+      </select>
+    </label>
+    <label class="check"><input type="checkbox" id="lightMode"> معاينة خفيفة</label>
+  </div>
+  <input id="seek" type="range" min="0" max="1000" value="0">
+  <div class="grid2">
+    <label class="check"><input type="checkbox" id="capOn" checked> كابشن عربي متزامن</label>
+    <label class="check"><input type="checkbox" id="capWord" checked> تظليل الكلمة الحالية</label>
+    <label class="check"><input type="checkbox" id="enOn"> ترجمة إنجليزية (مقفولة افتراضيًا)</label>
+    <label class="check"><input type="checkbox" id="musicOn"> موسيقى خلفية هادئة مولّدة (تنخفض وقت الكلام)</label>
+    <label class="check"><input type="checkbox" id="sfxOn"> مؤثرات صوتية خفيفة</label>
+    <label>حجم الكابشن <input type="range" id="capSize" min="20" max="64" value="38"></label>
+    <label>موسيقى خلفية من عندك (اختياري) <input id="musicFile" type="file" accept="audio/*"></label>
+    <label>اسم القناة على الفيديو (اختياري) <input id="channelName" type="text" placeholder="اسم قناتك"></label>
+  </div>
+  <div class="row">
+    <button id="qualityBtn">🔎 فحص جودة قبل التصدير</button>
+    <button id="coverBtn">🖼️ صورة غلاف + عنوان مقترح</button>
+  </div>
+  <ul id="qualityList"></ul>
+  <p class="hint" id="titleSuggestion"></p>
+  <div class="row">
+    <button id="exportBtn" class="primary big">🎥 تصدير فيديو WebM</button>
+    <button id="cancelExportBtn" hidden>إلغاء التصدير</button>
+  </div>
+  <progress id="exportProg" max="100" value="0" hidden></progress>
+  <p class="hint" id="exportMsg"></p>
+  <video id="exportedVideo" controls hidden playsinline></video>
+  <a id="downloadLink" hidden download="animation.webm">⬇ تنزيل الفيديو</a>
+  <div class="row">
+    <button id="srtBtn">تصدير SRT</button>
+    <button id="vttBtn">تصدير VTT</button>
+    <button id="projExportBtn">تصدير المشروع JSON</button>
+    <label class="filebtn">استيراد مشروع <input id="projImport" type="file" accept=".json,application/json" hidden></label>
+  </div>
+  <p class="hint">التصدير بصيغة WebM (تعمل على يوتيوب وتيليجرام وأغلب المنصات؛ لو احتجت MP4 حوّله بأي محوّل مجاني). التصدير يتم في الوقت الحقيقي، ففيديو دقيقة يأخذ حوالي دقيقة.</p>
+</section>
+
+<footer>
+  <p>تطبيق شخصي مجاني بالكامل — لا اشتراكات ولا خدمات مدفوعة. مشروعك يُحفظ تلقائيًا على جهازك.</p>
+  <p class="hint" id="saveMsg"></p>
+</footer>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
